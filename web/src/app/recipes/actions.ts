@@ -137,6 +137,8 @@ function parseRecipeForm(formData: FormData) {
     image_credit: get("image_credit"),
     image_source_url: get("image_source_url"),
     nutrition: nutritionFromForm(formData),
+    // Empty means "nothing to prepare ahead" once checked; unchecked recipes stay null for the AI.
+    prep_ahead: get("prep_ahead").trim() || (formData.get("prep_ahead_known") ? "" : null),
   });
 }
 

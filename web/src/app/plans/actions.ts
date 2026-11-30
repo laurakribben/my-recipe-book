@@ -11,6 +11,8 @@ import { assignAisles } from "@/lib/aisles";
 import { imageUrl } from "@/lib/images";
 import { aiCallsLeft, recordAiUsage } from "@/lib/ai-usage";
 import { estimateDishNutrition } from "@/lib/nutrition-ai";
+import { estimateAldiPrices } from "@/lib/aldi-prices";
+import { groupShoppingItems } from "@/lib/shopping";
 import { shareWithEmail } from "@/lib/sharing";
 import { createClient, getUser } from "@/lib/supabase/server";
 
@@ -276,11 +278,17 @@ export async function addWeekToShopping(planId: string, weekStart: string) {
   );
 }
 
-/** Lets the AI sort new shopping items into supermarket aisles (falls back to "Sonstiges"). */
-async function withAisles<T extends { text: string }>(userId: string, rows: T[]): Promise<(T & { aisle: string })[]> {
-  const { aisles, usage } = await assignAisles(rows.map((r) => r.text));
+/**
+ * Lets the AI sort new shopping items into supermarket aisles (falls back to "Sonstiges")
+ * and mark pantry staples, whose purchases are remembered ("zuletzt gekauft").
+ */
+async function withAisles<T extends { text: string }>(
+  userId: string,
+  rows: T[],
+): Promise<(T & { aisle: string; staple: string | null })[]> {
+  const { aisles, staples, usage } = await assignAisles(rows.map((r) => r.text));
   if (usage) await recordAiUsage(userId, "complete", usage);
-  return rows.map((r, i) => ({ ...r, aisle: aisles[i] }));
+  return rows.map((r, i) => ({ ...r, aisle: aisles[i], staple: staples[i] }));
 }
 
 /** Adds own items; several lines become several items. */
@@ -307,7 +315,23 @@ export async function setItemChecked(planId: string, itemId: string, checked: bo
   const access = await getPlanForUser(planId);
   if (!access || !isUuid(itemId)) return;
   const supabase = await createClient();
-  await supabase.from("shopping_items").update({ checked }).eq("id", itemId).eq("plan_id", planId);
+  const { data: item } = await supabase
+    .from("shopping_items")
+    .update({ checked })
+    .eq("id", itemId)
+    .eq("plan_id", planId)
+    .select("text, staple")
+    .maybeSingle();
+  // Remember when staples were bought; unticking takes it back.
+  if (item?.staple) {
+    if (checked) {
+      await supabase
+        .from("shopping_purchases")
+        .insert({ plan_id: planId, staple: item.staple, text: item.text, item_id: itemId, bought_by: access.user.id });
+    } else {
+      await supabase.from("shopping_purchases").delete().eq("plan_id", planId).eq("item_id", itemId);
+    }
+  }
   revalidatePath(`/plans/${planId}/einkauf`);
 }
 
@@ -743,4 +767,80 @@ export async function estimateEntryNutrition(planId: string, days: string[]): Pr
   );
   revalidatePath(`/plans/${planId}`);
   return results.filter(Boolean).length;
+}
+
+// ---------------------------------------------------------------- copy & paste in the week
+
+/** Puts a copy of an entry (recipe, servings, note, ingredients) at the end of another cell. */
+export async function copyEntry(planId: string, entryId: string, day: string, meal: string): Promise<boolean> {
+  const { user } = await requireEditor(planId);
+  if (!isUuid(entryId) || !isIsoDate(day) || !isMeal(meal)) return false;
+  const supabase = await createClient();
+  const { data: e } = await supabase
+    .from("meal_plan_entries")
+    .select("recipe_id, title, servings, note, ingredients, nutrition, nutrition_checked")
+    .eq("id", entryId)
+    .eq("plan_id", planId)
+    .maybeSingle();
+  if (!e) return false;
+  const { error } = await supabase.from("meal_plan_entries").insert({ ...e, plan_id: planId, day, meal, created_by: user.id });
+  if (error) console.error("Copying a plan entry failed", { code: error.code, message: error.message });
+  revalidatePath(`/plans/${planId}`);
+  return !error;
+}
+
+// ---------------------------------------------------------------- price estimate (Aldi Suisse)
+
+export type CostState = { ok: true; message: string } | { ok: false; message: string } | null;
+
+/**
+ * "Kosten schätzen": the AI looks up the open items on aldi-suisse.ch. Each row of the list
+ * (equal ingredients merged) is looked up once; the result is stored on all its items.
+ */
+export async function estimateShoppingCosts(planId: string): Promise<CostState> {
+  const { user } = await requireEditor(planId);
+  if ((await aiCallsLeft(user.id, "complete")) <= 0) return { ok: false, message: "Das Tageslimit für die KI ist erreicht." };
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("shopping_items")
+    .select("id, text, source, aisle")
+    .eq("plan_id", planId)
+    .eq("checked", false)
+    .order("created_at");
+  const rows = groupShoppingItems(data ?? []).slice(0, 60);
+  if (rows.length === 0) return { ok: false, message: "Es gibt keine offenen Einträge." };
+
+  const { results, usage } = await estimateAldiPrices(rows.map((r) => r.text));
+  await recordAiUsage(user.id, "complete", usage);
+  if (!results) return { ok: false, message: "Die Preise konnten gerade nicht ermittelt werden. Bitte später nochmal versuchen." };
+
+  const pricedAt = new Date().toISOString();
+  const byIndex = new Map(results.map((r) => [r.index, r]));
+  await Promise.all(
+    rows.map((row, i) => {
+      const r = byIndex.get(i);
+      return supabase
+        .from("shopping_items")
+        .update({
+          price_status: r?.status ?? "unknown",
+          // The row's price is stored once (on its first item), so merged rows aren't counted twice.
+          price_chf: null,
+          price_note: r?.product || null,
+          priced_at: pricedAt,
+        })
+        .in(
+          "id",
+          row.items.map((it) => it.id),
+        )
+        .eq("plan_id", planId)
+        .then(() =>
+          r?.price_chf != null
+            ? supabase.from("shopping_items").update({ price_chf: r.price_chf }).eq("id", row.items[0].id).eq("plan_id", planId)
+            : null,
+        );
+    }),
+  );
+  revalidatePath(`/plans/${planId}/einkauf`);
+  const found = results.filter((r) => r.status === "found").length;
+  return { ok: true, message: `${found} von ${rows.length} Artikeln bei Aldi Suisse gefunden.` };
 }

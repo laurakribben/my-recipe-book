@@ -58,6 +58,8 @@ export type Recipe = {
   step_ingredients: string[][] | null;
   /** Nutrition facts with basis and source, or null. */
   nutrition: Nutrition | null;
+  /** What must be done the day before (reminder on the start page); null = not checked, "" = nothing. */
+  prep_ahead: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -93,6 +95,7 @@ export const RecipeInput = z.object({
     .refine((v) => v === "" || /^https?:\/\//i.test(v), "Die Bildquelle muss mit http:// oder https:// beginnen.")
     .transform((v) => v || null),
   nutrition: Nutrition.nullable(),
+  prep_ahead: z.string().trim().max(500).nullable(),
 });
 export type RecipeInput = z.input<typeof RecipeInput>;
 
@@ -122,6 +125,8 @@ export type RecipeDraft = {
   /** Ingredients per step for cooking mode, from the AI; null if not assigned. */
   step_ingredients: string[][] | null;
   nutrition: Nutrition | null;
+  /** See Recipe.prep_ahead. */
+  prep_ahead: string | null;
 };
 
 export const EMPTY_DRAFT: RecipeDraft = {
@@ -146,6 +151,7 @@ export const EMPTY_DRAFT: RecipeDraft = {
   image_source_url: "",
   step_ingredients: null,
   nutrition: null,
+  prep_ahead: null,
 };
 
 export function recipeToDraft(r: Recipe): RecipeDraft {
@@ -171,6 +177,7 @@ export function recipeToDraft(r: Recipe): RecipeDraft {
     image_source_url: r.image_source_url ?? "",
     step_ingredients: r.step_ingredients,
     nutrition: readNutrition(r.nutrition),
+    prep_ahead: r.prep_ahead ?? null,
   };
 }
 

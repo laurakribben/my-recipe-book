@@ -41,6 +41,13 @@ export type ShoppingItem = {
   entry_id: string | null;
   source: string | null;
   aisle: string | null;
+  /** Pantry staple name ("Kartoffeln"), for "zuletzt gekauft"; null for everything else. */
+  staple: string | null;
+  /** Aldi Suisse estimate: price of the row (stored on its first item), status and product. */
+  price_chf: number | null;
+  price_status: "found" | "not_at_aldi" | "unknown" | null;
+  price_note: string | null;
+  priced_at: string | null;
   created_at: string;
 };
 

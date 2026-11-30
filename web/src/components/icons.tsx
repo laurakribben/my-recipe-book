@@ -143,3 +143,29 @@ export function PlayIcon() {
     </svg>
   );
 }
+
+export function ScaleIcon() {
+  return (
+    <svg {...common}>
+      <path d="M12 4v16M7 20h10M5 8h14M5 8l-2.5 6a3 3 0 0 0 5 0L5 8zM19 8l-2.5 6a3 3 0 0 0 5 0L19 8z" />
+    </svg>
+  );
+}
+
+export function CopyIcon() {
+  return (
+    <svg {...common}>
+      <rect x="8" y="8" width="12" height="12" rx="2" />
+      <path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" />
+    </svg>
+  );
+}
+
+export function PasteIcon() {
+  return (
+    <svg {...common}>
+      <rect x="5" y="4.5" width="14" height="16.5" rx="2" />
+      <path d="M9 4.5V3.5A1 1 0 0 1 10 2.5h4a1 1 0 0 1 1 1v1M9 13h6M12 10v6" />
+    </svg>
+  );
+}

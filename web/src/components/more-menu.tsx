@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { MoreIcon } from "@/components/icons";
 
 /**
@@ -21,6 +21,21 @@ export function IconPopover({
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+
+  // Keep the panel on screen: shift it sideways if it would stick out (e.g. an icon near the left edge).
+  useLayoutEffect(() => {
+    const el = panel.current;
+    if (!open || !el) return;
+    el.style.translate = "";
+    const margin = 16;
+    const rect = el.getBoundingClientRect();
+    const width = document.documentElement.clientWidth;
+    let shift = 0;
+    if (rect.left < margin) shift = margin - rect.left;
+    else if (rect.right > width - margin) shift = width - margin - rect.right;
+    if (shift) el.style.translate = `${shift}px 0`;
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -54,6 +69,7 @@ export function IconPopover({
       </button>
       {open && (
         <div
+          ref={panel}
           className={variant === "menu" ? "popover menu" : "popover"}
           role={variant === "menu" ? "menu" : "dialog"}
           aria-label={label}

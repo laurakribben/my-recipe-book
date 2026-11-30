@@ -119,6 +119,18 @@ export function RecipeForm({ draft, action, submitLabel }: Props) {
           <span className="hint">Ein Schritt pro Zeile.</span>
         </label>
         <label className="field">
+          <span>Am Vortag vorbereiten</span>
+          <input
+            type="text"
+            name="prep_ahead"
+            defaultValue={draft.prep_ahead ?? ""}
+            maxLength={500}
+            placeholder="z. B. Kichererbsen über Nacht einweichen"
+          />
+          <span className="hint">Leer lassen, wenn alles am selben Tag geht. Steht das Rezept morgen im Plan, erinnert die Startseite heute daran.</span>
+        </label>
+        {draft.prep_ahead !== null && <input type="hidden" name="prep_ahead_known" value="1" />}
+        <label className="field">
           <span>Notizen</span>
           <textarea name="notes" defaultValue={draft.notes} rows={4} />
         </label>

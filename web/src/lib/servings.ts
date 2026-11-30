@@ -86,3 +86,14 @@ export function scaleIngredient(item: string, factor: number): string {
 
 /** For recipes without a known number of servings: steps of the "−/+" control. */
 export const FACTOR_STEPS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];
+
+/**
+ * For "nach Zutat umrechnen": the amount at the start of an ingredient line and the rest
+ * ("200 g Mehl" -> { amount: 200, rest: " g Mehl" }), or null if the line has no single amount.
+ */
+export function leadingAmount(item: string): { amount: number; rest: string } | null {
+  const m = item.match(LEADING);
+  if (!m || m[4]) return null; // ranges like "6–7 Äpfel" have no single amount
+  const amount = parseAmount(m[2]);
+  return amount && amount > 0 ? { amount, rest: item.slice(m[0].length) } : null;
+}

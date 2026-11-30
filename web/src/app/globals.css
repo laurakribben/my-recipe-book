@@ -751,7 +751,9 @@ details.disclosure[open] > summary { margin-bottom: 0.75rem; }
   .week-day.today .cell { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
   /* The meal name is in the row header; keep it for screen readers only. */
   .cell-head h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .cell-head .add-entry { position: absolute; right: 0.4rem; bottom: 0.4rem; }
+  .cell-head .cell-actions { position: absolute; right: 0.4rem; bottom: 0.4rem; }
+  /* While something is copied, the paste icon is always visible in every cell. */
+  .cell .cell-actions .paste-entry { opacity: 1; }
   .cell-entries { margin: 0; font-size: 0.92rem; line-height: 1.4; }
   .cell-entries li { padding: 0.3rem 0; }
   .cell-entries li + li { border-top: 1px dashed var(--line); }
@@ -1026,3 +1028,37 @@ details.disclosure[open] > summary { margin-bottom: 0.75rem; }
 .import-text { min-width: 0; }
 .import-url { overflow-wrap: anywhere; color: var(--muted); }
 .import-error { display: block; font-size: 0.9rem; color: var(--error); }
+
+.prep-reminder { padding: 0.25rem 1rem 0.75rem; border-radius: 14px; background: var(--warn-bg); border: 1px solid color-mix(in srgb, var(--text) 12%, var(--warn-bg)); }
+.prep-reminder ul { margin: 0; padding-left: 1.2rem; }
+
+/* Copy & paste in the week table */
+.copy-bar {
+  position: sticky;
+  top: calc(var(--header-height) + 0.5rem);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 0.75rem;
+  padding: 0.4rem 0.5rem 0.4rem 0.9rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+}
+.copy-bar > span { flex: 1; }
+.copy-bar svg { width: 18px; height: 18px; vertical-align: -3px; color: var(--accent); }
+.copy-bar .icon-button { width: 2.25rem; min-width: 2.25rem; height: 2.25rem; min-height: 2.25rem; }
+.cell-actions { display: inline-flex; gap: 0.25rem; }
+.cell:focus { outline: 2px solid color-mix(in srgb, var(--accent) 50%, transparent); outline-offset: -2px; }
+.cell-entries li:focus-visible, .cell-entries li:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 6px; }
+
+/* Shopping list: last bought, prices */
+.shopping-last { display: block; font-size: 0.85rem; color: var(--muted); }
+.shopping-price { margin-left: auto; padding-left: 0.5rem; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.badge.not-at-aldi { margin-left: auto; white-space: nowrap; background: var(--warn-bg); }
+.cost-estimate { display: grid; gap: 0.4rem; margin: 0 0 1.25rem; padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.cost-estimate form { margin: 0; }
+.cost-total { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 0; }
+.cost-total strong { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.keep-awake { margin: -0.5rem 0 1rem; }

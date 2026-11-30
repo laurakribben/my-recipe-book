@@ -1,14 +1,44 @@
 "use client";
 
 import Link from "next/link";
-import { useOptimistic, useState, useTransition, type DragEvent } from "react";
+import {
+  useOptimistic,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+  type DragEvent,
+  type KeyboardEvent,
+} from "react";
+import { CloseIcon, CopyIcon, PasteIcon } from "@/components/icons";
 import { AddEntryButton, EditEntryButton } from "@/components/plan-dialogs";
 import { showToast, UndoableRemove } from "@/components/toast";
 import type { PlanEntry } from "@/lib/plans";
 import type { Balance } from "@/lib/balance";
 import { DayBalance } from "@/components/balance-view";
 import { formatDay, MEALS, type Meal } from "@/lib/week";
-import { deleteEntry, moveCell, placeEntry, planIdeaAt, restoreEntry, updateEntry } from "../actions";
+import { copyEntry, deleteEntry, moveCell, placeEntry, planIdeaAt, restoreEntry, updateEntry } from "../actions";
+
+// ---------------------------------------------------------------- copied entry (kept while the page is open)
+
+type Copied = { id: string; title: string; recipe_id: string | null };
+let copied: Copied | null = null;
+const copyListeners = new Set<() => void>();
+function setCopied(c: Copied | null) {
+  copied = c;
+  copyListeners.forEach((l) => l());
+}
+function useCopied() {
+  return useSyncExternalStore(
+    (l) => {
+      copyListeners.add(l);
+      return () => copyListeners.delete(l);
+    },
+    () => copied,
+    () => null,
+  );
+}
+const isShortcut = (e: KeyboardEvent, key: string) =>
+  (e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === key;
 
 /** What is being dragged; travels in dataTransfer under this type. */
 export const DRAG_TYPE = "application/x-recipebook-plan";
@@ -20,7 +50,8 @@ export type DragPayload =
 type Move =
   | { kind: "entry"; id: string; day: string; meal: Meal; orderedIds: string[] }
   | { kind: "cell"; fromDay: string; fromMeal: Meal; day: string; meal: Meal }
-  | { kind: "idea"; id: string; title: string; recipe_id: string | null; day: string; meal: Meal };
+  | { kind: "idea"; id: string; title: string; recipe_id: string | null; day: string; meal: Meal }
+  | { kind: "copy"; id: string; day: string; meal: Meal };
 
 function applyMove(entries: PlanEntry[], move: Move): PlanEntry[] {
   switch (move.kind) {
@@ -34,6 +65,20 @@ function applyMove(entries: PlanEntry[], move: Move): PlanEntry[] {
       return entries.map((e) =>
         e.day === move.fromDay && e.meal === move.fromMeal ? { ...e, day: move.day, meal: move.meal } : e,
       );
+    case "copy": {
+      const source = entries.find((e) => e.id === move.id);
+      if (!source) return entries;
+      return [
+        ...entries,
+        {
+          ...source,
+          id: `temp-copy-${move.id}-${move.day}-${move.meal}`,
+          day: move.day,
+          meal: move.meal,
+          position: Number.MAX_SAFE_INTEGER,
+        },
+      ];
+    }
     case "idea":
       return [
         ...entries,
@@ -58,9 +103,7 @@ function applyMove(entries: PlanEntry[], move: Move): PlanEntry[] {
 
 /** Entries of one cell in their order. */
 function cellOf(entries: PlanEntry[], day: string, meal: Meal): PlanEntry[] {
-  return entries
-    .filter((e) => e.day === day && (e.meal ?? "abends") === meal)
-    .sort((a, b) => a.position - b.position);
+  return entries.filter((e) => e.day === day && (e.meal ?? "abends") === meal).sort((a, b) => a.position - b.position);
 }
 
 function readPayload(e: DragEvent): DragPayload | null {
@@ -96,6 +139,20 @@ export function WeekTable({ planId, days, todayDate, entries: savedEntries, edit
   const [over, setOver] = useState<string | null>(null);
   // Where an entry would be inserted: before or after the entry under the pointer.
   const [insertAt, setInsertAt] = useState<{ id: string; after: boolean } | null>(null);
+  const clip = useCopied();
+
+  function copy(e: PlanEntry) {
+    setCopied({ id: e.id, title: e.title, recipe_id: e.recipe_id });
+  }
+
+  function paste(day: string, meal: Meal) {
+    const c = copied;
+    if (!c || !editable) return;
+    startTransition(async () => {
+      applyOptimistic({ kind: "copy", id: c.id, day, meal });
+      if (!(await copyEntry(planId, c.id, day, meal))) showToast({ message: "Einfügen hat nicht geklappt." });
+    });
+  }
 
   /**
    * Drop onto a cell. `beforeId`/`after` place a dragged entry next to another entry;
@@ -123,7 +180,9 @@ export function WeekTable({ planId, days, todayDate, entries: savedEntries, edit
           return; // dropped onto itself
         }
         const orderedIds = [...ids.slice(0, index), payload.id, ...ids.slice(index)];
-        const before = cellOf(entries, day, meal).map((x) => x.id).join();
+        const before = cellOf(entries, day, meal)
+          .map((x) => x.id)
+          .join();
         if (before === orderedIds.join()) return; // nothing changed
         applyOptimistic({ kind: "entry", id: payload.id, day, meal, orderedIds });
         ok = await placeEntry(planId, payload.id, day, meal, orderedIds);
@@ -131,7 +190,14 @@ export function WeekTable({ planId, days, todayDate, entries: savedEntries, edit
         applyOptimistic({ kind: "cell", fromDay: payload.day, fromMeal: payload.meal, day, meal });
         ok = await moveCell(planId, payload.day, payload.meal, day, meal);
       } else {
-        applyOptimistic({ kind: "idea", id: payload.id, title: payload.title, recipe_id: payload.recipe_id, day, meal });
+        applyOptimistic({
+          kind: "idea",
+          id: payload.id,
+          title: payload.title,
+          recipe_id: payload.recipe_id,
+          day,
+          meal,
+        });
         ok = await planIdeaAt(planId, payload.id, day, meal);
       }
       if (!ok) showToast({ message: "Verschieben hat nicht geklappt." });
@@ -140,6 +206,23 @@ export function WeekTable({ planId, days, todayDate, entries: savedEntries, edit
 
   return (
     <>
+      {editable && clip && (
+        <div className="copy-bar" role="status">
+          <CopyIcon />
+          <span>
+            „{clip.title}“ kopiert – in einer Zelle mit <PasteIcon /> einfügen.
+          </span>
+          <button
+            type="button"
+            className="secondary icon-button"
+            aria-label="Kopieren beenden"
+            title="Kopieren beenden"
+            onClick={() => setCopied(null)}
+          >
+            <CloseIcon />
+          </button>
+        </div>
+      )}
       {/* One structure for both layouts: a table (days × meals) on wide screens, a list
           (day by day, meal by meal) on phones. */}
       <div className="week-table">
@@ -195,11 +278,32 @@ export function WeekTable({ planId, days, todayDate, entries: savedEntries, edit
                     setInsertAt(null);
                   }}
                   onDrop={(e) => drop(e, day, meal.id)}
+                  // Click a cell, then Cmd/Ctrl+V pastes the copied entry there.
+                  tabIndex={editable ? -1 : undefined}
+                  onKeyDown={(ev) => {
+                    if (editable && clip && isShortcut(ev, "v")) {
+                      ev.preventDefault();
+                      paste(day, meal.id);
+                    }
+                  }}
                 >
                   <div className="cell-head">
                     <h3>{meal.label}</h3>
                     {editable && (
-                      <AddEntryButton day={day} meal={meal.id} label={`${formatDay(day)}, ${meal.label}`} />
+                      <span className="cell-actions">
+                        {clip && (
+                          <button
+                            type="button"
+                            className="secondary icon-button add-entry paste-entry"
+                            aria-label={`„${clip.title}“ einfügen: ${formatDay(day)}, ${meal.label}`}
+                            title={`„${clip.title}“ hier einfügen`}
+                            onClick={() => paste(day, meal.id)}
+                          >
+                            <PasteIcon />
+                          </button>
+                        )}
+                        <AddEntryButton day={day} meal={meal.id} label={`${formatDay(day)}, ${meal.label}`} />
+                      </span>
                     )}
                   </div>
                   {cellEntries.length > 0 && (
@@ -229,6 +333,15 @@ export function WeekTable({ planId, days, todayDate, entries: savedEntries, edit
                           onDrop={(ev) => {
                             const box = ev.currentTarget.getBoundingClientRect();
                             drop(ev, day, meal.id, { id: e.id, after: ev.clientY > box.top + box.height / 2 });
+                          }}
+                          // Focus an entry (click or Tab), then Cmd/Ctrl+C copies it.
+                          tabIndex={editable && !e.id.startsWith("temp-") ? 0 : undefined}
+                          onKeyDown={(ev) => {
+                            if (!editable || e.id.startsWith("temp-")) return;
+                            if (isShortcut(ev, "c") && !window.getSelection()?.toString()) {
+                              ev.preventDefault();
+                              copy(e);
+                            }
                           }}
                         >
                           <div className="entry-text">
@@ -267,12 +380,26 @@ export function WeekTable({ planId, days, todayDate, entries: savedEntries, edit
                                   </label>
                                   <label className="field">
                                     <span>Portionen</span>
-                                    <input type="number" name="servings" min={1} max={100} step="any" defaultValue={e.servings ?? ""} placeholder="wie im Rezept" />
+                                    <input
+                                      type="number"
+                                      name="servings"
+                                      min={1}
+                                      max={100}
+                                      step="any"
+                                      defaultValue={e.servings ?? ""}
+                                      placeholder="wie im Rezept"
+                                    />
                                   </label>
                                 </div>
                                 <label className="field">
                                   <span>Notiz</span>
-                                  <input type="text" name="note" maxLength={500} defaultValue={e.note ?? ""} placeholder="nur im Wochenplan sichtbar" />
+                                  <input
+                                    type="text"
+                                    name="note"
+                                    maxLength={500}
+                                    defaultValue={e.note ?? ""}
+                                    placeholder="nur im Wochenplan sichtbar"
+                                  />
                                 </label>
                                 <label className="field">
                                   <span>Zutaten</span>
@@ -286,6 +413,16 @@ export function WeekTable({ planId, days, todayDate, entries: savedEntries, edit
                                 </label>
                                 <div className="toolbar">
                                   <button type="submit">Speichern</button>
+                                  <button
+                                    type="button"
+                                    className="secondary icon-button"
+                                    aria-label="Kopieren"
+                                    title="Kopieren, um es in eine andere Zelle einzufügen"
+                                    data-close-dialog
+                                    onClick={() => copy(e)}
+                                  >
+                                    <CopyIcon />
+                                  </button>
                                   <span data-close-dialog>
                                     <UndoableRemove
                                       remove={deleteEntry.bind(null, planId, e.id)}

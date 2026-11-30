@@ -1,9 +1,10 @@
 "use client";
 
-import { ResetIcon } from "@/components/icons";
-import { useEffect, useSyncExternalStore } from "react";
+import { ResetIcon, ScaleIcon } from "@/components/icons";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { IconPopover } from "@/components/more-menu";
 import type { IngredientGroup } from "@/lib/recipe";
-import { FACTOR_STEPS, formatAmount, scaleIngredient } from "@/lib/servings";
+import { FACTOR_STEPS, formatAmount, leadingAmount, scaleIngredient } from "@/lib/servings";
 
 // The chosen factor per recipe lives in sessionStorage: it applies for this browser
 // session (recipe page and cooking mode alike) and is never saved to the recipe.
@@ -52,10 +53,13 @@ export function ServingsControl({
   base,
   factor,
   onChange,
+  ingredients = [],
 }: {
   base: number | null;
   factor: number;
   onChange: (f: number) => void;
+  /** Offers "nach Zutat umrechnen" for these ingredients (as written in the recipe). */
+  ingredients?: IngredientGroup[];
 }) {
   let label: string;
   let minus: number | null;
@@ -64,10 +68,11 @@ export function ServingsControl({
   if (base) {
     const servings = Math.round(base * factor * 100) / 100;
     label = `${formatAmount(servings, false)} ${servings === 1 ? "Portion" : "Portionen"}`;
-    // Whole servings from 1 to 50; from a fractional value, step to the next whole number.
-    const down = Number.isInteger(servings) ? servings - 1 : Math.floor(servings);
-    const up = Number.isInteger(servings) ? servings + 1 : Math.ceil(servings);
-    minus = down >= 1 ? down / base : null;
+    // Half servings from ½ to 50; from an odd value (after scaling by an ingredient), step to the next half.
+    const halves = servings * 2;
+    const down = (Number.isInteger(halves) ? halves - 1 : Math.floor(halves)) / 2;
+    const up = (Number.isInteger(halves) ? halves + 1 : Math.ceil(halves)) / 2;
+    minus = down >= 0.5 ? down / base : null;
     plus = up <= 50 ? up / base : null;
   } else {
     label = factor === 1 ? "Originalmenge" : `${formatAmount(factor, false)}-fache Menge`;
@@ -77,13 +82,26 @@ export function ServingsControl({
 
   return (
     <div className="servings">
-      <button type="button" className="secondary icon-button" onClick={() => minus && onChange(minus)} disabled={!minus} aria-label="Weniger">
+      <button
+        type="button"
+        className="secondary icon-button"
+        onClick={() => minus && onChange(minus)}
+        disabled={!minus}
+        aria-label="Weniger"
+      >
         −
       </button>
       <span aria-live="polite">{label}</span>
-      <button type="button" className="secondary icon-button" onClick={() => plus && onChange(plus)} disabled={!plus} aria-label="Mehr">
+      <button
+        type="button"
+        className="secondary icon-button"
+        onClick={() => plus && onChange(plus)}
+        disabled={!plus}
+        aria-label="Mehr"
+      >
         +
       </button>
+      {ingredients.length > 0 && <ScaleByIngredient ingredients={ingredients} onChange={onChange} />}
       {factor !== 1 && (
         <button
           type="button"
@@ -96,6 +114,71 @@ export function ServingsControl({
         </button>
       )}
     </div>
+  );
+}
+
+/**
+ * Scale icon: pick an ingredient and enter how much of it you have (or want); the whole
+ * recipe is scaled to match, e.g. "ich habe 300 g Mehl" for a recipe with 200 g.
+ */
+function ScaleByIngredient({
+  ingredients,
+  onChange,
+}: {
+  ingredients: IngredientGroup[];
+  onChange: (f: number) => void;
+}) {
+  const options = ingredients
+    .flatMap((g) => g.items)
+    .map((item) => ({ item, parsed: leadingAmount(item) }))
+    .filter((o): o is { item: string; parsed: { amount: number; rest: string } } => o.parsed !== null);
+  const [index, setIndex] = useState(0);
+  const [amount, setAmount] = useState("");
+  if (options.length === 0) return null;
+  const chosen = options[Math.min(index, options.length - 1)];
+
+  return (
+    <IconPopover icon={<ScaleIcon />} label="Nach einer Zutat umrechnen">
+      <form
+        className="stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const n = Number(amount.replace(",", "."));
+          if (n > 0) onChange(Math.min(n / chosen.parsed.amount, 50));
+        }}
+      >
+        <p className="popover-title" style={{ margin: 0 }}>
+          Nach einer Zutat umrechnen
+        </p>
+        <label className="field">
+          <span>Zutat</span>
+          <select value={index} onChange={(e) => setIndex(Number(e.target.value))}>
+            {options.map((o, i) => (
+              <option key={i} value={i}>
+                {o.item}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>Deine Menge</span>
+          <span className="row" style={{ flexWrap: "nowrap" }}>
+            <input
+              type="text"
+              inputMode="decimal"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder={formatAmount(chosen.parsed.amount, false)}
+              pattern="[0-9]+([.,][0-9]+)?"
+              required
+              style={{ maxWidth: "7rem" }}
+            />
+            <span className="muted">{chosen.parsed.rest.trim()}</span>
+          </span>
+        </label>
+        <button type="submit">Umrechnen</button>
+      </form>
+    </IconPopover>
   );
 }
 
@@ -126,8 +209,12 @@ export function RecipeIngredients({
 
   return (
     <>
-      {ingredients.length > 0 && <ServingsControl base={base} factor={factor} onChange={setFactor} />}
-      {factor !== 1 && <p className="hint">Mengen umgerechnet. Angaben in der Zubereitung gelten für die Originalmenge.</p>}
+      {ingredients.length > 0 && (
+        <ServingsControl base={base} factor={factor} onChange={setFactor} ingredients={ingredients} />
+      )}
+      {factor !== 1 && (
+        <p className="hint">Mengen umgerechnet. Angaben in der Zubereitung gelten für die Originalmenge.</p>
+      )}
       {ingredients.length === 0 && <p className="empty">Keine Zutaten eingetragen.</p>}
       {scaled.map((group, i) => (
         <div key={i}>

@@ -5,6 +5,7 @@ import { isImageType } from "@/lib/images";
 import { isStepIngredients, siteName, type Recipe } from "@/lib/recipe";
 import { readNutrition } from "@/lib/nutrition";
 import { estimateNutrition } from "@/lib/nutrition-ai";
+import { findPrepAhead } from "@/lib/prep-ahead-ai";
 import { assignStepIngredients } from "@/lib/step-ingredients";
 import { downloadFoundImage, findDishImage, ingredientHints } from "@/lib/image-search";
 
@@ -89,6 +90,17 @@ export const COMPLETERS: Completer[] = [
       const { nutrition, usage } = await estimateNutrition(r.title, r.ingredients, r.servings);
       if (!nutrition) throw new CompletionError("Die KI konnte die Nährwerte nicht schätzen.");
       return { update: { nutrition }, usage };
+    },
+  },
+  {
+    id: "prep_ahead",
+    label: "Vorbereitung am Vortag (Erinnerung)",
+    usesAi: true,
+    isMissing: (r) => r.prep_ahead === null && r.steps.length > 0,
+    blockedReason: () => null,
+    run: async (r) => {
+      const { prepAhead, usage } = await findPrepAhead(r.title, r.steps, r.notes);
+      return { update: { prep_ahead: prepAhead }, usage };
     },
   },
 ];

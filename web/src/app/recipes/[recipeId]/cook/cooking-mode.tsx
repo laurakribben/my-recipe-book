@@ -41,7 +41,11 @@ const subscribeNothing = () => () => {};
  * Rendered only in the browser: the current step is kept in a cookie, ticks and timers in localStorage.
  */
 export function CookingMode(props: Props) {
-  const inBrowser = useSyncExternalStore(subscribeNothing, () => true, () => false);
+  const inBrowser = useSyncExternalStore(
+    subscribeNothing,
+    () => true,
+    () => false,
+  );
   if (!inBrowser) return <div className="cook" aria-busy="true" />;
   return <CookingModeClient {...props} />;
 }
@@ -261,9 +265,7 @@ function CookingModeClient({
     setFinished(false);
   }
 
-  const ingredientList = (
-    <IngredientChecklist ingredients={ingredients} checked={checked} onToggle={toggle} />
-  );
+  const ingredientList = <IngredientChecklist ingredients={ingredients} checked={checked} onToggle={toggle} />;
   const step = pos > 0 ? steps[pos - 1] : null;
   const durations = step ? findDurations(step) : [];
 
@@ -324,7 +326,9 @@ function CookingModeClient({
                 type="button"
                 className={t.done ? "icon-button" : "secondary icon-button"}
                 onClick={() => setTimers((list) => list.filter((x) => x.id !== t.id))}
-                aria-label={t.done ? `Timer von Schritt ${t.stepNo} ausschalten` : `Timer von Schritt ${t.stepNo} abbrechen`}
+                aria-label={
+                  t.done ? `Timer von Schritt ${t.stepNo} ausschalten` : `Timer von Schritt ${t.stepNo} abbrechen`
+                }
               >
                 {t.done ? "✓" : "✕"}
               </button>
@@ -373,7 +377,9 @@ function CookingModeClient({
               </div>
             )}
             <p className="cook-step-label">Zutaten bereitlegen</p>
-            {ingredients.length > 0 && <ServingsControl base={servingsBase} factor={factor} onChange={setFactor} />}
+            {ingredients.length > 0 && (
+              <ServingsControl base={servingsBase} factor={factor} onChange={setFactor} ingredients={ingredients} />
+            )}
             {ingredients.length > 0 ? ingredientList : <p className="empty">Keine Zutaten eingetragen.</p>}
             {steps.length === 0 && <p className="empty">Für dieses Rezept sind keine Schritte eingetragen.</p>}
           </>
@@ -390,9 +396,7 @@ function CookingModeClient({
                 ))}
               </ul>
             )}
-            {factor !== 1 && (
-              <p className="hint">Mengen umgerechnet – Angaben im Text gelten für die Originalmenge.</p>
-            )}
+            {factor !== 1 && <p className="hint">Mengen umgerechnet – Angaben im Text gelten für die Originalmenge.</p>}
             {!stepIngredients && assign && ingredients.length > 0 && <AssignButton assign={assign} />}
             {durations.length > 0 && (
               <div className="row">

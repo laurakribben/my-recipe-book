@@ -128,6 +128,12 @@ export default async function RecipePage(props: Props) {
         </p>
       )}
 
+      {recipe.prep_ahead && (
+        <p className="notice warning">
+          <strong>Am Vortag:</strong> {recipe.prep_ahead}
+        </p>
+      )}
+
       {/* Wide screens: ingredients on the left (staying in view), steps on the right. */}
       <div className="recipe-body">
         <section className="recipe-ingredients">

@@ -8,6 +8,8 @@ import { showToast } from "@/components/toast";
 
 type Props = {
   items: ShoppingItem[];
+  /** For pantry staples: "zuletzt gekauft vor 12 Tagen: 1 kg Kartoffeln", by staple name. */
+  lastBought?: Record<string, string>;
   editable: boolean;
   setChecked: (itemId: string, checked: boolean) => Promise<void>;
   remove: (itemId: string) => Promise<ShoppingSnapshot | null>;
@@ -21,7 +23,7 @@ type Change = { ids: string[]; checked?: boolean; removed?: boolean };
  * are one row with the total and, below, which recipe needs how much. Ticking or removing
  * a row applies to all items in it. Changes show at once and are saved in the background.
  */
-export function ShoppingList({ items, editable, setChecked, remove, restore }: Props) {
+export function ShoppingList({ items, lastBought = {}, editable, setChecked, remove, restore }: Props) {
   const [, startTransition] = useTransition();
   const [optimistic, update] = useOptimistic(items, (current, change: Change) =>
     change.removed
@@ -58,7 +60,9 @@ export function ShoppingList({ items, editable, setChecked, remove, restore }: P
     startTransition(async () => {
       const ids = row.items.map((i) => i.id);
       update({ ids, removed: true });
-      const snapshots = (await Promise.all(ids.map((id) => remove(id)))).filter((s): s is ShoppingSnapshot => s !== null);
+      const snapshots = (await Promise.all(ids.map((id) => remove(id)))).filter(
+        (s): s is ShoppingSnapshot => s !== null,
+      );
       if (snapshots.length > 0) {
         showToast({
           message: `„${row.text}“ entfernt.`,
@@ -67,31 +71,48 @@ export function ShoppingList({ items, editable, setChecked, remove, restore }: P
       }
     });
 
-  const rowView = (row: ShoppingRow<ShoppingItem>, checked: boolean) => (
-    <li key={row.items.map((i) => i.id).join("+")}>
-      <label className={checked ? "checked" : ""}>
-        <input type="checkbox" checked={checked} onChange={(e) => toggle(row, e.target.checked)} />
-        <span>
-          {row.text}
-          {row.parts.length > 0 ? (
-            <span className="shopping-source">{row.parts.join(" · ")}</span>
-          ) : (
-            row.items[0].source && <span className="shopping-source">{row.items[0].source}</span>
+  const rowView = (row: ShoppingRow<ShoppingItem>, checked: boolean) => {
+    const staple = row.items.find((i) => i.staple)?.staple;
+    const price = row.items.reduce((sum, i) => sum + (i.price_chf ?? 0), 0);
+    const status = row.items.find((i) => i.price_status)?.price_status;
+    const product = row.items.find((i) => i.price_note)?.price_note;
+    return (
+      <li key={row.items.map((i) => i.id).join("+")}>
+        <label className={checked ? "checked" : ""}>
+          <input type="checkbox" checked={checked} onChange={(e) => toggle(row, e.target.checked)} />
+          <span>
+            {row.text}
+            {row.parts.length > 0 ? (
+              <span className="shopping-source">{row.parts.join(" · ")}</span>
+            ) : (
+              row.items[0].source && <span className="shopping-source">{row.items[0].source}</span>
+            )}
+            {!checked && staple && lastBought[staple] && <span className="shopping-last">{lastBought[staple]}</span>}
+          </span>
+          {!checked && status === "found" && price > 0 && (
+            <span className="shopping-price" title={product ? `Aldi Suisse: ${product}` : undefined}>
+              {price.toLocaleString("de-CH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </span>
           )}
-        </span>
-      </label>
-      {editable && (
-        <button
-          type="button"
-          className="danger icon-button"
-          aria-label={`${row.text} entfernen`}
-          onClick={() => removeRow(row)}
-        >
-          ✕
-        </button>
-      )}
-    </li>
-  );
+          {!checked && status === "not_at_aldi" && (
+            <span className="badge not-at-aldi" title={product || "Bei Aldi Suisse nicht gefunden"}>
+              nicht bei Aldi
+            </span>
+          )}
+        </label>
+        {editable && (
+          <button
+            type="button"
+            className="danger icon-button"
+            aria-label={`${row.text} entfernen`}
+            onClick={() => removeRow(row)}
+          >
+            ✕
+          </button>
+        )}
+      </li>
+    );
+  };
 
   return (
     <>

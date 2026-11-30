@@ -54,42 +54,61 @@ export default async function HomePage(props: { searchParams: Promise<{ error?: 
   const todayDate = today();
   const ownPlan = plans.find((p) => p.role === "owner") ?? plans[0];
   const nextWeek = ownPlan ? addDays(weekStartOf(todayDate, ownPlan.week_start), 7) : null;
-  const [{ data: todayRows }, { data: ideaRows }, { data: recipeRows }, profile] = await Promise.all([
-    plans.length
-      ? supabase
-          .from("meal_plan_entries")
-          .select("id, plan_id, meal, recipe_id, title, servings, note")
-          .in(
-            "plan_id",
-            plans.map((p) => p.id),
-          )
-          .eq("day", todayDate)
-          .order("position")
-          .order("created_at")
-      : { data: [] },
-    ownPlan && nextWeek
-      ? supabase
-          .from("meal_plan_ideas")
-          .select("id, recipe_id, title")
-          .eq("plan_id", ownPlan.id)
-          .lt("week", nextWeek)
-          .order("created_at")
-          .limit(6)
-      : { data: [] },
-    // For the slideshow and the book covers (newest first).
-    books.length
-      ? supabase
-          .from("recipes")
-          .select("id, title, image_path, book_id")
-          .in(
-            "book_id",
-            books.map((b) => b.id),
-          )
-          .order("created_at", { ascending: false })
-          .limit(500)
-      : { data: [] },
-    getProfile(),
-  ]);
+  const tomorrow = addDays(todayDate, 1);
+  const [{ data: todayRows }, { data: ideaRows }, { data: recipeRows }, profile, { data: tomorrowRows }] =
+    await Promise.all([
+      plans.length
+        ? supabase
+            .from("meal_plan_entries")
+            .select("id, plan_id, meal, recipe_id, title, servings, note")
+            .in(
+              "plan_id",
+              plans.map((p) => p.id),
+            )
+            .eq("day", todayDate)
+            .order("position")
+            .order("created_at")
+        : { data: [] },
+      ownPlan && nextWeek
+        ? supabase
+            .from("meal_plan_ideas")
+            .select("id, recipe_id, title")
+            .eq("plan_id", ownPlan.id)
+            .lt("week", nextWeek)
+            .order("created_at")
+            .limit(6)
+        : { data: [] },
+      // For the slideshow and the book covers (newest first).
+      books.length
+        ? supabase
+            .from("recipes")
+            .select("id, title, image_path, book_id")
+            .in(
+              "book_id",
+              books.map((b) => b.id),
+            )
+            .order("created_at", { ascending: false })
+            .limit(500)
+        : { data: [] },
+      getProfile(),
+      // Tomorrow's dishes, for "Für morgen vorbereiten".
+      plans.length
+        ? supabase
+            .from("meal_plan_entries")
+            .select("recipe_id, meal")
+            .in(
+              "plan_id",
+              plans.map((p) => p.id),
+            )
+            .eq("day", tomorrow)
+            .not("recipe_id", "is", null)
+        : { data: [] },
+    ]);
+  const tomorrowIds = [...new Set((tomorrowRows ?? []).map((e) => e.recipe_id as string))];
+  const { data: prepRows } = tomorrowIds.length
+    ? await supabase.from("recipes").select("id, title, prep_ahead").in("id", tomorrowIds).neq("prep_ahead", "")
+    : { data: [] };
+  const prepAhead = (prepRows ?? []).filter((r) => r.prep_ahead);
   const recipes = recipeRows ?? [];
   const bookName = new Map(books.map((b) => [b.id, b.name]));
   const slides: Slide[] = pickRandom(
@@ -154,6 +173,19 @@ export default async function HomePage(props: { searchParams: Promise<{ error?: 
 
       <div className="home-grid">
         <div>
+          {prepAhead.length > 0 && (
+            <section className="home-section prep-reminder" aria-labelledby="prep-title">
+              <h2 id="prep-title">Für morgen vorbereiten</h2>
+              <ul>
+                {prepAhead.map((r) => (
+                  <li key={r.id}>
+                    <Link href={`/recipes/${r.id}`}>{r.title}</Link>: {r.prep_ahead}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           <section className="home-section">
             <h2>Heute</h2>
             {todayEntries.length === 0 ? (
@@ -207,7 +239,6 @@ export default async function HomePage(props: { searchParams: Promise<{ error?: 
               </p>
             </section>
           )}
-
         </div>
         <section>
           <div className="title-row section-head">
