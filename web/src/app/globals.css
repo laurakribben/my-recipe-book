@@ -1,11 +1,18 @@
 :root {
-  --bg: #fdfcf9;
+  --bg: #fafaf9;
   --surface: #ffffff;
-  --text: #2a2723;
-  --muted: #68625b;
-  --accent: #b5502b;
+  --text: #1c1917;
+  --muted: #645d56;
+  --accent: #b9471f;
   --accent-text: #ffffff;
-  --line: #e6e1d8;
+  --accent-soft: #f6ece6;
+  --line: #ebe7e2;
+  /* Fonts, radii and shadows of the design system ("klar & hell"). */
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --radius: 10px;
+  --radius-card: 16px;
+  --shadow-card: 0 1px 2px rgb(28 25 23 / 0.04), 0 6px 20px rgb(28 25 23 / 0.05);
+  --header-bg: rgb(255 255 255 / 0.85);
   /* Borders of form fields and other controls: at least 3:1 against the background (WCAG 1.4.11). */
   --control-border: #8f887f;
   --warn-bg: #fff4d6;
@@ -16,13 +23,16 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #1c1a18;
-    --surface: #252220;
-    --text: #ece8e1;
-    --muted: #a39d94;
-    --accent: #e98a62;
-    --accent-text: #1c1a18;
-    --line: #3a3632;
+    --bg: #161412;
+    --surface: #201d1b;
+    --text: #efebe6;
+    --muted: #a8a199;
+    --accent: #ec8a5f;
+    --accent-text: #161412;
+    --accent-soft: #3a2a22;
+    --line: #34302c;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 20px rgb(0 0 0 / 0.25);
+    --header-bg: rgb(22 20 18 / 0.85);
     --control-border: #7d766d;
     --warn-bg: #3d3420;
     --error: #f2a49c;
@@ -33,16 +43,19 @@
 
 * { box-sizing: border-box; }
 
-/* Text and controls in the system's sans-serif font; headings keep the serif. */
+/* One modern sans-serif for everything; headings are set apart by weight and tight spacing. */
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font: 16px/1.6 var(--font);
+  -webkit-font-smoothing: antialiased;
 }
 
 h1, h2, h3, .brand, .cook-title > span:first-child, .popover-title {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font);
+  font-weight: 650;
+  letter-spacing: -0.02em;
 }
 
 /* Page width: as wide as the week table. Long forms use .narrow for comfortable fields. */
@@ -62,12 +75,16 @@ main { padding-bottom: 4rem; }
   position: sticky;
   top: 0;
   z-index: 9; /* below cooking mode (10) */
-  background: var(--accent);
-  color: var(--accent-text);
-  box-shadow: 0 2px 8px color-mix(in srgb, #000 18%, transparent);
+  background: var(--header-bg);
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
+  backdrop-filter: saturate(180%) blur(14px);
+  color: var(--text);
+  border-bottom: 1px solid var(--line);
 }
 .header-inner { display: flex; align-items: center; gap: 1.25rem; min-height: var(--header-height); }
-.brand { color: inherit; text-decoration: none; font-weight: bold; font-size: 1.2rem; white-space: nowrap; }
+.brand { display: inline-flex; align-items: center; gap: 0.6rem; color: inherit; text-decoration: none; font-weight: 700; font-size: 1.15rem; white-space: nowrap; }
+/* Logo mark: a small rounded square in the accent colour. */
+.brand::before { content: ""; width: 22px; height: 22px; flex: none; border-radius: 7px; background: var(--accent); }
 .header-nav { display: flex; gap: 0.25rem; }
 .header-nav a {
   display: inline-flex;
@@ -75,12 +92,11 @@ main { padding-bottom: 4rem; }
   justify-content: center;
   width: 2.75rem;
   height: 2.75rem;
-  border-radius: 8px;
-  color: inherit;
-  opacity: 0.85;
+  border-radius: var(--radius);
+  color: var(--muted);
 }
-.header-nav a:hover { opacity: 1; background: color-mix(in srgb, var(--accent-text) 15%, transparent); }
-.header-nav a.active { opacity: 1; background: color-mix(in srgb, var(--accent-text) 22%, transparent); }
+.header-nav a:hover { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
+.header-nav a.active { color: var(--accent); background: var(--accent-soft); }
 .header-user { margin-left: auto; display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
 .header-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 14rem; font-weight: 600; }
 .header-menu-button {
@@ -88,14 +104,13 @@ main { padding-bottom: 4rem; }
   width: 2.75rem;
   height: 2.75rem;
   padding: 0;
-  border: 1px solid color-mix(in srgb, var(--accent-text) 55%, transparent);
-  border-radius: 8px;
-  background: transparent;
-  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
 }
-.header-menu-button:hover { background: color-mix(in srgb, var(--accent-text) 15%, transparent); }
-.header-login { color: inherit; font-weight: 600; }
-.site-header :focus-visible { outline-color: var(--accent-text); }
+.header-menu-button:hover { background: color-mix(in srgb, var(--text) 6%, var(--surface)); }
+.header-login { color: var(--accent); font-weight: 600; }
 .header-menu, .popover.menu { width: 12rem; padding: 0.4rem; color: var(--text); }
 .popover.menu { width: max-content; min-width: 12rem; max-width: calc(100vw - 32px); }
 .header-menu a, .header-menu button, .popover.menu a, .popover.menu button {
@@ -153,7 +168,7 @@ ol li, ul li { margin-bottom: 0.3rem; }
   vertical-align: middle;
 }
 
-.notice { padding: 0.75rem 1rem; border-radius: 6px; margin: 1rem 0; }
+.notice { padding: 0.75rem 1rem; border-radius: 12px; margin: 1rem 0; }
 .warning { background: var(--warn-bg); }
 .error { background: var(--error-bg); color: var(--error); }
 .success { background: var(--ok-bg); }
@@ -205,11 +220,12 @@ button, .button, details.disclosure > summary {
   min-height: 2.75rem;
   padding: 0.5rem 1.1rem;
   border: 1px solid var(--accent);
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--accent);
   color: var(--accent-text);
   font: inherit;
   font-size: 1rem;
+  font-weight: 550;
   line-height: 1.2;
   text-decoration: none;
   cursor: pointer;
@@ -249,7 +265,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offs
 .tabs button { background: transparent; color: var(--accent); }
 .tabs button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
 
-.card { border: 1px solid var(--line); border-radius: 12px; padding: 1rem; background: var(--surface); }
+.card { border: 1px solid var(--line); border-radius: var(--radius-card); padding: 1.1rem 1.25rem; background: var(--surface); box-shadow: var(--shadow-card); }
 
 table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 td, th { text-align: left; padding: 0.5rem 0.25rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
@@ -617,7 +633,7 @@ details.disclosure[open] > summary { margin-bottom: 0.75rem; }
 /* ---------------------------------------------------------------- recipe form sections */
 
 .form-section { margin: 0 0 1.5rem; padding: 0 0 0.5rem; border: none; border-bottom: 1px solid var(--line); }
-.form-section > legend { padding: 0; margin-bottom: 0.75rem; font-family: Georgia, "Times New Roman", serif; font-size: 1.2rem; font-weight: bold; }
+.form-section > legend { padding: 0; margin-bottom: 0.75rem; font-family: var(--font); font-weight: 650; letter-spacing: -0.02em; font-size: 1.2rem; font-weight: bold; }
 .form-savebar {
   position: sticky;
   bottom: var(--tabbar-height, 0px);
@@ -956,7 +972,7 @@ details.disclosure[open] > summary { margin-bottom: 0.75rem; }
   display: grid;
   place-items: center;
   background: color-mix(in srgb, var(--accent) 14%, var(--bg));
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font); font-weight: 650; letter-spacing: -0.02em;
   font-size: 2.2rem;
   color: color-mix(in srgb, var(--accent) 60%, var(--bg));
 }
@@ -982,7 +998,7 @@ details.disclosure[open] > summary { margin-bottom: 0.75rem; }
   background: color-mix(in srgb, var(--accent) 30%, #2a2723);
 }
 .slide img { object-fit: cover; }
-.slide-initial { font-family: Georgia, "Times New Roman", serif; font-size: 5rem; opacity: 0.6; }
+.slide-initial { font-family: var(--font); font-weight: 650; letter-spacing: -0.02em; font-size: 5rem; opacity: 0.6; }
 .slide-caption {
   position: absolute;
   inset: auto 0 0 0;
@@ -992,7 +1008,7 @@ details.disclosure[open] > summary { margin-bottom: 0.75rem; }
   background: linear-gradient(to top, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0));
 }
 .slide-book { font-size: 0.85rem; opacity: 0.9; }
-.slide-title { font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.4rem, 3vw, 2.1rem); line-height: 1.2; }
+.slide-title { font-family: var(--font); font-weight: 650; letter-spacing: -0.02em; font-size: clamp(1.4rem, 3vw, 2.1rem); line-height: 1.2; }
 .slide:hover .slide-title { text-decoration: underline; }
 .slide:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }
 .slide-controls {
@@ -1062,3 +1078,27 @@ details.disclosure[open] > summary { margin-bottom: 0.75rem; }
 .cost-total { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 0; }
 .cost-total strong { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
 .keep-awake { margin: -0.5rem 0 1rem; }
+
+/* ---------------------------------------------------------------- design system "klar & hell" */
+
+h1 { font-size: 2rem; letter-spacing: -0.025em; }
+h2 { font-size: 1.2rem; }
+.today-list li, .cost-estimate, .prep-reminder { border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+.today-list li { border-color: var(--line); }
+.slideshow { border-radius: 20px; }
+.book-cover, .recipe-card-image { border-radius: var(--radius-card); }
+.recipe-hero { border-radius: 20px; }
+.chip-list a, .chip-list span { background: var(--surface); border-color: var(--line); }
+.meal-pill { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.popover, .plan-dialog { border-radius: var(--radius-card); }
+.recipe-ingredients { border-radius: var(--radius-card) !important; }
+.week-table { border-radius: var(--radius-card); }
+.recipe-card:hover .recipe-card-title, .book-card:hover .book-name { text-decoration: none; }
+.recipe-card-image img, .book-cover img { transition: transform 0.3s ease; }
+.recipe-card:hover .recipe-card-image img { transform: scale(1.04); }
+@media (prefers-reduced-motion: reduce) { .recipe-card-image img { transition: none; } }
+h1 { font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2rem); }
+a { text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+/* Titles in cards read as headings, not as underlined links. */
+.today-list a:not(.button), .chip-list a, .prep-reminder a { color: var(--text); font-weight: 550; text-decoration: none; }
+.today-list a:not(.button):hover, .prep-reminder a:hover { color: var(--accent); }

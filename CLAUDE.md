@@ -8,7 +8,9 @@ database (`web/supabase/migrations/`), so every new table needs RLS policies. Ne
 from older versions: read `web/AGENTS.md` before changing app code. Check changes with
 `npm run typecheck && npm run lint && npm run build` in `web/`.
 
-UI conventions (styles in `web/src/app/globals.css`): every clickable element is one of
+UI conventions (styles in `web/src/app/globals.css`; design "klar & hell": light translucent header,
+one sans-serif font, terracotta accent, tokens `--radius`, `--radius-card`, `--shadow-card`, `--accent-soft`
+on `:root` with dark-mode values; check new colours for WCAG contrast): every clickable element is one of
 primary button (`button` / `.button`, the main action), `.secondary` (other actions),
 `.danger` (removing/deleting) or a text link (only for going to another page). Use
 `.btn-small` for actions inside lists, `.icon-button` for symbol-only buttons (with an
