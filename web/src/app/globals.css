@@ -1102,3 +1102,8 @@ a { text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
 /* Titles in cards read as headings, not as underlined links. */
 .today-list a:not(.button), .chip-list a, .prep-reminder a { color: var(--text); font-weight: 550; text-decoration: none; }
 .today-list a:not(.button):hover, .prep-reminder a:hover { color: var(--accent); }
+
+/* Shopping list: the add field sits at the top */
+.add-items { display: flex; gap: 0.5rem; align-items: stretch; margin: 0 0 1rem; }
+.add-items textarea { flex: 1; min-height: 2.75rem; height: 2.75rem; padding-block: 0.6rem; line-height: 1.4; resize: none; field-sizing: content; max-height: 8rem; }
+.add-items button { flex: none; }

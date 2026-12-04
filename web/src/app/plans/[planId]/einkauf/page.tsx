@@ -15,6 +15,7 @@ import {
 import { ConfirmButton } from "@/components/confirm-button";
 import { ShoppingList } from "./shopping-list";
 import { CostEstimate } from "./cost-estimate";
+import { AddItems } from "./add-items";
 import { KeepScreenOn } from "@/components/keep-screen-on";
 
 export const metadata: Metadata = { title: "Einkaufsliste" };
@@ -81,6 +82,7 @@ export default async function ShoppingPage(props: Props) {
       {ok && <p className="notice success">{ok}</p>}
       {error && <p className="notice error">{error}</p>}
 
+      {editable && <AddItems action={addShoppingItems.bind(null, plan.id)} />}
       <KeepScreenOn />
       {open.length > 0 && (
         <CostEstimate
@@ -109,15 +111,6 @@ export default async function ShoppingPage(props: Props) {
 
       {editable && (
         <>
-          <h2>Hinzufügen</h2>
-          <form action={addShoppingItems.bind(null, plan.id)} className="stack">
-            <textarea name="text" rows={3} placeholder={"z. B. Klopapier\nKaffee"} style={{ minHeight: "5rem" }} />
-            <span className="hint">Ein Eintrag pro Zeile.</span>
-            <button type="submit" className="secondary">
-              Hinzufügen
-            </button>
-          </form>
-
           {items.length > 0 && (
             <div className="row" style={{ marginTop: "2rem" }}>
               <form action={clearShoppingItems.bind(null, plan.id, true)}>
